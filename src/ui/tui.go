@@ -16,21 +16,6 @@ import (
 	"luge/src/config"
 )
 
-// Event messages for bubbletea
-type eventMsg struct {
-	event agentkit.Event
-}
-
-type agentErrMsg struct {
-	err error
-}
-
-type agentDoneMsg struct{}
-
-type startAgentMsg struct {
-	prompt string
-}
-
 // model is the main bubbletea model for the TUI.
 type model struct {
 	width       int
@@ -41,10 +26,11 @@ type model struct {
 	input       textinput.Model
 	spinner     spinner.Model
 	scrollOff   int
-	streaming   bool
-	streamBuf   strings.Builder
-	toolBuf     strings.Builder
-	err         error
+	streaming    bool
+	streamBuf    strings.Builder
+	toolBuf      strings.Builder
+	thinkingLive string
+	err          error
 	quitting    bool
 	cwd         string
 	eventChan   chan agentkit.Event
@@ -118,11 +104,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case agentDoneMsg:
 		m.streaming = false
-		// Flush any remaining stream buffer
-		if m.streamBuf.Len() > 0 {
+		m.thinkingLive = ""
+		// Safety: commit stream if not already in messages
+		if m.streamBuf.Len() > 0 && (len(m.messages) == 0 || m.messages[len(m.messages)-1].Role != "assistant") {
 			m.addMessage("assistant", m.streamBuf.String())
-			m.streamBuf.Reset()
 		}
+		m.streamBuf.Reset()
+		// Flush any remaining thinking
 		if m.toolBuf.Len() > 0 {
 			m.addMessage("tool", m.toolBuf.String())
 			m.toolBuf.Reset()
@@ -134,34 +122,6 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, nil
-}
-
-// startAgent returns a tea.Cmd that runs the agent and sends events.
-func (m *model) startAgent(prompt string) tea.Cmd {
-	// Recreate eventChan for each agent run to avoid stale channel issues.
-	m.eventChan = make(chan agentkit.Event, 100)
-	return func() tea.Msg {
-		ctx, cancel := context.WithCancel(context.Background())
-		m.cancelFunc = cancel
-
-		events := m.agent.Run(ctx, prompt)
-		for event := range events {
-			m.eventChan <- event
-		}
-		close(m.eventChan)
-		return agentDoneMsg{}
-	}
-}
-
-// listenEvents returns a tea.Cmd that listens for the next event.
-func (m *model) listenEvents() tea.Cmd {
-	return func() tea.Msg {
-		event, ok := <-m.eventChan
-		if !ok {
-			return agentDoneMsg{}
-		}
-		return eventMsg{event: event}
-	}
 }
 
 // handleKey processes keyboard input.
@@ -182,18 +142,19 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.scrollDown()
 		return m, nil
 
+	case tea.KeyUp:
+		m.scrollUp()
+		return m, nil
+
+	case tea.KeyDown:
+		m.scrollDown()
+		return m, nil
+
 	case tea.KeyEnter:
 		return m.handleSubmit()
 
 	default:
-		// Check for /help command or ? key
-		if msg.String() == "?" || msg.String() == "/" {
-			if msg.String() == "?" {
-				m.showHelp = true
-				return m, nil
-			}
-		}
-		// Forward other keys to text input
+		// Forward keys to text input
 		var cmd tea.Cmd
 		m.input, cmd = m.input.Update(msg)
 		return m, cmd
@@ -226,56 +187,22 @@ func (m *model) handleSubmit() (tea.Model, tea.Cmd) {
 	)
 }
 
-// handleSlashCommand handles /commands in the input.
-func (m *model) handleSlashCommand(input string) (tea.Model, tea.Cmd) {
-	parts := strings.Fields(input)
-	cmd := strings.ToLower(parts[0])
-
-	switch cmd {
-	case "/quit", "/q", "/exit":
-		m.quitting = true
-		return m, tea.Quit
-
-	case "/clear":
-		m.messages = nil
-		m.scrollOff = 0
-		return m, nil
-
-	case "/help", "/?":
-		m.showHelp = true
-		return m, nil
-
-	case "/model":
-		if len(parts) < 2 {
-			m.addMessage("system", "Usage: /model <model-name>")
-		} else {
-			m.config.Model = parts[1]
-			m.addMessage("system", fmt.Sprintf("Model switched to %s (display only — restart to apply)", parts[1]))
-		}
-		return m, nil
-
-	default:
-		m.addMessage("system", fmt.Sprintf("Unknown command: %s (type /help for available commands)", cmd))
-		return m, nil
-	}
-}
-
 // handleEvent processes an agentkit event.
 func (m *model) handleEvent(event agentkit.Event) (tea.Model, tea.Cmd) {
 	switch event.Type {
-	case agentkit.EventTypeThinkingChunk:
+	case agentkit.EventTypeThinkingChunk, agentkit.EventTypeReasoningChunk:
 		if chunk, ok := event.Data["chunk"].(string); ok && chunk != "" {
 			m.toolBuf.WriteString(chunk)
-		}
-
-	case agentkit.EventTypeReasoningChunk:
-		if chunk, ok := event.Data["chunk"].(string); ok && chunk != "" {
-			m.toolBuf.WriteString(chunk)
+			m.thinkingLive = m.toolBuf.String()
 		}
 
 	case agentkit.EventTypeResponseChunk:
 		if chunk, ok := event.Data["chunk"].(string); ok && chunk != "" {
+			// Clear thinking when response starts
+			m.thinkingLive = ""
 			m.streamBuf.WriteString(chunk)
+			// Update last assistant message in real-time
+			m.updateStreamMessage()
 		}
 
 	case agentkit.EventTypeActionDetected:
@@ -284,26 +211,35 @@ func (m *model) handleEvent(event agentkit.Event) (tea.Model, tea.Cmd) {
 			if name, ok := event.Data["tool"].(string); ok {
 				toolName = name
 			}
+			// Clear thinking on tool call
+			m.thinkingLive = ""
 			// Flush stream buffer first
 			if m.streamBuf.Len() > 0 {
 				m.addMessage("assistant", m.streamBuf.String())
 				m.streamBuf.Reset()
 			}
-			m.addMessage("tool", fmt.Sprintf("%s: %s", toolName, desc))
+			m.addMessage("tool", fmt.Sprintf("▸ %s: %s", toolName, desc))
 		}
 
 	case agentkit.EventTypeActionResult:
 		if desc, ok := event.Data["description"].(string); ok {
-			m.addMessage("tool", fmt.Sprintf("result: %s", desc))
+			result := fmt.Sprintf("  → %s", desc)
+			if len(m.messages) > 0 && m.messages[len(m.messages)-1].Role == "tool" {
+				m.messages[len(m.messages)-1].Content += "\n" + result
+			} else {
+				m.addMessage("tool", result)
+			}
 		}
 
 	case agentkit.EventTypeFinalOutput:
 		if response, ok := event.Data["response"].(string); ok {
 			m.streamBuf.WriteString(response)
+			m.updateStreamMessage()
 		}
 
 	case agentkit.EventTypeError:
 		if errStr, ok := event.Data["error"].(string); ok {
+			m.thinkingLive = ""
 			m.addMessage("system", fmt.Sprintf("Error: %s", errStr))
 		}
 	}
@@ -313,6 +249,19 @@ func (m *model) handleEvent(event agentkit.Event) (tea.Model, tea.Cmd) {
 		return m, m.listenEvents()
 	}
 	return m, nil
+}
+
+// updateStreamMessage updates the last assistant message with current stream content.
+func (m *model) updateStreamMessage() {
+	if m.streamBuf.Len() == 0 {
+		return
+	}
+	content := m.streamBuf.String()
+	if len(m.messages) > 0 && m.messages[len(m.messages)-1].Role == "assistant" {
+		m.messages[len(m.messages)-1].Content = content
+	} else {
+		m.addMessage("assistant", content)
+	}
 }
 
 // addMessage appends a message to the log.
@@ -326,60 +275,17 @@ func (m *model) addMessage(role, content string) {
 
 // scrollUp scrolls the message view up (show older content).
 func (m *model) scrollUp() {
-	m.scrollOff -= 10
+	viewport := max(2, m.height-5)
+	m.scrollOff -= viewport / 2
 }
 
 // scrollDown scrolls the message view down (toward most recent).
 func (m *model) scrollDown() {
-	m.scrollOff += 10
+	viewport := max(2, m.height-5)
+	m.scrollOff += viewport / 2
 	if m.scrollOff > 0 {
 		m.scrollOff = 0
 	}
-}
-
-// renderHelpOverlay renders the help overlay.
-func renderHelpOverlay(width, height int) string {
-	keybindings := []string{
-		"  ⏎  Submit input",
-		"  Ctrl+C  Quit",
-		"  PgUp/PgDn  Scroll messages",
-		"  /clear  Clear message log",
-		"  /quit, /q  Exit luge",
-		"  /model <name>  Switch model",
-		"  /help  Show help",
-		"  ?  Toggle help",
-	}
-
-	content := strings.Join(keybindings, "\n")
-
-	box := lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(ColorBorder).
-		Padding(1, 2).
-		Width(min(width-4, 50))
-
-	title := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(ColorSecondary).
-		Render(" Keybindings ")
-
-	footer := HelpStyle.Render(" Press any key to dismiss ")
-
-	rendered := title + "\n\n" + content + "\n\n" + footer
-	boxed := box.Render(rendered)
-
-	// Center vertically
-	lines := strings.Split(boxed, "\n")
-	totalLines := len(lines)
-	startLine := max(0, (height-totalLines)/2-2)
-
-	var result []string
-	for i := 0; i < startLine; i++ {
-		result = append(result, "")
-	}
-	result = append(result, lines...)
-
-	return strings.Join(result, "\n")
 }
 
 // View implements tea.Model.
@@ -397,33 +303,56 @@ func (m *model) View() string {
 		return renderHelpOverlay(m.width, m.height)
 	}
 
-	var sections []string
+	// Fixed heights: header(1) + input(3 with border) + status(1) = 5
+	const fixedHeight = 5
+	msgHeight := max(1, m.height-fixedHeight)
 
-	// Header (1 line)
-	sections = append(sections, renderHeader(m.config.Model, m.config.APIStyle, m.width))
+	// Header
+	header := renderHeader(m.config.Model, m.config.APIStyle, m.width)
 
-	// Message area (fills available space)
-	msgHeight := m.height - 5 // header + input + status + borders + spinner
+	// Build message list with live content
+	var msgs []Message
+	msgs = append(msgs, m.messages...)
 
-	// Add spinner if streaming and no text yet
-	if m.streaming && m.streamBuf.Len() == 0 {
-		spinnerView := m.spinner.View() + " thinking..."
-		sections = append(sections, spinnerView)
-		msgHeight--
+	// Add live thinking if present
+	if m.thinkingLive != "" && m.streaming {
+		msgs = append(msgs, Message{
+			Role:    "thinking",
+			Content: m.thinkingLive,
+			Time:    time.Now(),
+		})
 	}
 
-	msgView := renderMessages(m.messages, msgHeight, m.width-2, m.scrollOff)
-	sections = append(sections, msgView)
+	// Add spinner if streaming but no content yet
+	if m.streaming && m.streamBuf.Len() == 0 && m.thinkingLive == "" {
+		if len(msgs) == 0 || msgs[len(msgs)-1].Role != "system" {
+			msgs = append(msgs, Message{
+				Role:    "system",
+				Content: m.spinner.View() + " thinking...",
+				Time:    time.Now(),
+			})
+		}
+	}
 
-	// Input box (3 lines)
+	// Render messages with scroll indicator
+	var msgContent string
+	if m.scrollOff < 0 {
+		indicator := renderScrollIndicator(-m.scrollOff, m.width-2)
+		msgLines := renderMessages(msgs, msgHeight-1, m.width-2, m.scrollOff)
+		msgContent = indicator + "\n" + msgLines
+	} else {
+		msgContent = renderMessages(msgs, msgHeight, m.width-2, m.scrollOff)
+	}
+	// Enforce exact height constraint
+	msgContent = lipgloss.NewStyle().Height(msgHeight).Render(msgContent)
+
+	// Input and status
 	inputView := renderInputBox(m.input.Value(), m.input.Position(), m.width-2)
-	sections = append(sections, inputView)
-
-	// Status bar (1 line)
 	statusView := renderStatusBar(m.cwd, 0, m.config.Model, m.config.APIStyle, m.width)
-	sections = append(sections, statusView)
 
-	return strings.Join(sections, "\n")
+	// Join all sections with proper layout
+	body := lipgloss.JoinVertical(lipgloss.Left, header, msgContent, inputView, statusView)
+	return body
 }
 
 // Run starts the bubbletea TUI program.

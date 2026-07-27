@@ -1,8 +1,0 @@
-{
-  "id": "coordinator/01KYGZ6B7TMTJG3MM6EB0NXV0A",
-  "from": "coordinator",
-  "to": "builder",
-  "body": "## Objective\nFix test failure in src/config/config_test.go — TestEnsureConfigFolder expects config.json but migration changed to config.toml.\n\n## Fix\nFile: src/config/config_test.go ~line 222\n- Test expects config.json created → change to expect config.toml\n- Update assertion: check for \"config.toml\" not \"config.json\"\n- If test checks config.json contents, update to check config.toml contents (TOML format)\n- Run: go test ./src/config/... — must pass\n\n## Also\n- go vet ./... — clean\n- go test ./... — all pass\n- go build -o luge ./src — clean\n- mv luge ~/go/bin/luge\n\n## Deliverables\n- Test fixed, all tests pass, build clean, binary installed\n- Report: what changed, test results",
-  "sentAt": "2026-07-27T05:01:36.378Z",
-  "expects": true
-}

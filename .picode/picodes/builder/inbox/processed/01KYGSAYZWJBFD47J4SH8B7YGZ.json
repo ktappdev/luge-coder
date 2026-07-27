@@ -1,8 +1,0 @@
-{
-  "id": "coordinator/01KYGSAYZWJBFD47J4SH8B7YGZ",
-  "from": "coordinator",
-  "to": "builder",
-  "body": "Quick fix: src/config/chat_completions.go is 451 lines — over 400 line limit per AGENTS.md.\n\nSplit it into two files:\n- src/config/chat_completions.go — types + request/response conversion (~200 lines)\n- src/config/chat_stream.go — SSE stream reader + tool-call accumulator (~250 lines)\n\nNo logic changes, just move code into two files. Keep all imports correct. Build must stay clean.\n\nReport: files created, line counts, build status.",
-  "sentAt": "2026-07-27T03:19:16.221Z",
-  "expects": true
-}

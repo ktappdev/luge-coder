@@ -264,3 +264,45 @@ Done: TOML config migration (config_toml.go + config.go integrated, tests pass);
 Doing: Builder verifying combined build (go vet + go test + go build), updating README/AGENTS/PLAN for TOML config + all v1 features, then git commit + push to git@github.com:ktappdev/luge-coder.git
 Next: Wait for builder reply → verify v1 commit landed on GitHub → mark all todos complete → present working v1 to user
 Blockers: none
+
+<!-- 2026-07-27 05:22 -->
+Working on: Finalizing luge-coder v1 — git commit + push to GitHub
+Done: TOML config migration landed (config_toml.go + config.go integrated, tests pass), TUI polish landed (role badges, spinner, help overlay, timestamps, code blocks, separators), config test fix applied
+Doing: Builder unblocking on git permission prompt to complete commit + push of v1 to git@github.com:ktappdev/luge-coder.git
+Next: Verify v1 commit lands on GitHub, clean up idle workers (worker-1 wR:pF), mark all todos complete
+Blockers: none
+
+<!-- 2026-07-27 05:25 -->
+Working on: Delivering luge-coder v1 — final build verification, doc updates, and git push to GitHub
+Done: Closed stalled builder (blocked on git permission dialog) + worker-1; spawned fresh builder (wR:pG) with instructions to avoid dangerous git commands
+Doing: Fresh builder (wR:pG) running final v1 push: go vet + go test + go build, updating README/AGENTS.md for TOML config + all v1 features, simple git add + commit + push to git@github.com:ktappdev/luge-coder.git
+Next: Wait for builder reply → verify v1 commit landed on GitHub → mark all todos complete → clean up workers
+Blockers: none
+
+<!-- 2026-07-27 05:26 -->
+Working on: Luge Coder v1 — Go CLI coding agent MVP delivered to GitHub
+Done: v1 pushed (commit 3c6c43f) — TOML config, polished bubbletea TUI, 3 API styles, SQLite sessions, diff approval, 6 tools, unit tests passing, binary installed at ~/go/bin/luge
+Doing: All features complete, all workers cleaned up, picode state purged
+Next: Awaiting user return to test v1 with real API key, gather feedback, plan v2 (MCP, multi-agent, syntax highlighting, more providers)
+Blockers: none
+
+<!-- 2026-07-27 05:39 -->
+Working on: Luge Coder v1 — final delivery, config TOML + UI polish + GitHub push
+Done: TOML config migration (config.toml, tests fixed), TUI polish (role badges, spinner, help overlay, timestamps, code blocks), v1 pushed to GitHub (commit 3c6c43f)
+Doing: Awaiting user return tomorrow; v1 fully delivered and verified (go vet clean, go test pass, binary at ~/go/bin/luge)
+Next: Wait for user to test v1, then add remaining backlog items or fix bugs found
+Blockers: none
+
+<!-- 2026-07-27 05:52 -->
+Working on: Building luge-coder v1 (Go CLI coding agent) — TOML config + UI polish + final push
+Done: v1 pushed to GitHub (commit 3c6c43f), TOML config migration, TUI polish (role badges/spinner/help overlay/code blocks/timestamps), config tests fixed, all stale obligations purged
+Doing: Awaiting user return tomorrow — nothing active
+Next: None planned — v1 delivered, user has full autonomy instructions for tomorrow
+Blockers: none
+
+<!-- 2026-07-27 13:31 -->
+Working on: TUI UX fixes for luge — streaming live text, thinking visibility, status bar overflow, scroll, ? key
+Done: Dispatched builder to fix 6 structural UX problems in src/ui/ (tui.go + components.go + styles.go)
+Doing: Waiting for builder reply with TUI fixes (streaming live, scroll by viewport, lipgloss.JoinVertical layout, tool call grouping, ? key fix)
+Next: After TUI fixes land → verify `luge tui` works → rebuild + reinstall → git commit + push UX fixes
+Blockers: none

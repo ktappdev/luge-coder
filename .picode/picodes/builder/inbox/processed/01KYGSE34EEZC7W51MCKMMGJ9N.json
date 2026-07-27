@@ -1,8 +1,0 @@
-{
-  "id": "coordinator/01KYGSE34EEZC7W51MCKMMGJ9N",
-  "from": "coordinator",
-  "to": "builder",
-  "body": "## Objective\nBuild myagent binary and install globally to /usr/local/bin.\n\n## Action Steps\n1. cd /Users/kentaylor/developer/myagent\n2. go build -o myagent ./src\n3. Verify binary works: ./myagent --help\n4. Move to global path: sudo mv myagent /usr/local/bin/ (or if sudo not available, use ~/go/bin — check if it's in PATH first with echo $PATH)\n5. Verify global install: myagent --help (from any directory)\n6. If /usr/local/bin not writable without sudo and sudo not available, install to ~/.local/bin or ~/go/bin — whichever is in PATH. If none in PATH, report which directory to add to PATH.\n\n## Constraints\n- Don't break the source build\n- Verify the binary runs from global path before reporting done\n\n## Deliverables\n- myagent installed globally\n- `myagent --help` works from any directory\n- Report: install path, verification output",
-  "sentAt": "2026-07-27T03:20:58.766Z",
-  "expects": true
-}
