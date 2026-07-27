@@ -22,19 +22,27 @@ type ToolCall struct {
 }
 
 // renderHeader renders the top header bar.
-func renderHeader(modelName string, width int) string {
-	left := HeaderStyle.Render(" Luge Coder")
-	right := HeaderModelStyle.Render(fmt.Sprintf(" [%s] ", modelName))
+func renderHeader(modelName string, apiStyle string, width int) string {
+	left := HeaderStyle.Render(" Luge Coder ")
+	modelBadge := HeaderModelStyle.Render(fmt.Sprintf(" %s ", modelName))
+	apiBadge := lipgloss.NewStyle().
+		Foreground(ColorSecondary).
+		Background(ColorBgHeader).
+		Padding(0, 1).
+		Render(fmt.Sprintf(" [%s] ", strings.ToUpper(apiStyle)))
+
+	totalWidth := lipgloss.Width(left) + lipgloss.Width(modelBadge) + lipgloss.Width(apiBadge)
+	spacerWidth := max(0, width-totalWidth)
 	spacer := lipgloss.NewStyle().
 		Background(ColorBgHeader).
-		Width(max(0, width-lipgloss.Width(left)-lipgloss.Width(right))).
+		Width(spacerWidth).
 		Render("")
 
-	return left + spacer + right
+	return left + spacer + modelBadge + apiBadge
 }
 
 // renderStatusBar renders the bottom status bar.
-func renderStatusBar(cwd string, sessionCount int, width int) string {
+func renderStatusBar(cwd string, sessionCount int, model string, apiStyle string, width int) string {
 	left := StatusKeyStyle.Render(" ⏎ ") +
 		StatusStyle.Render("send") +
 		StatusStyle.Render("  ") +
@@ -42,11 +50,21 @@ func renderStatusBar(cwd string, sessionCount int, width int) string {
 		StatusStyle.Render("quit") +
 		StatusStyle.Render("  ") +
 		StatusKeyStyle.Render("PgUp/PgDn ") +
-		StatusStyle.Render("scroll")
+		StatusStyle.Render("scroll") +
+		StatusStyle.Render("  ") +
+		StatusKeyStyle.Render("/help ") +
+		StatusStyle.Render("help")
 
-	right := StatusStyle.Render(fmt.Sprintf("sessions: %d | cwd: %s", sessionCount, shortenPath(cwd, 30)))
+	rights := []string{
+		fmt.Sprintf("%s", model),
+		fmt.Sprintf("[%s]", strings.ToUpper(apiStyle)),
+		fmt.Sprintf("cwd: %s", shortenPath(cwd, 20)),
+	}
+	right := StatusStyle.Render(strings.Join(rights, " | "))
+
+	spacerWidth := max(0, width-lipgloss.Width(left)-lipgloss.Width(right))
 	spacer := lipgloss.NewStyle().
-		Width(max(0, width-lipgloss.Width(left)-lipgloss.Width(right))).
+		Width(spacerWidth).
 		Render("")
 
 	return left + spacer + right
@@ -68,29 +86,170 @@ func renderMessage(msg Message, width int) string {
 	}
 }
 
+// renderRoleBadge creates a styled role badge.
+func renderRoleBadge(role string) string {
+	var style lipgloss.Style
+	label := strings.ToUpper(role)
+
+	switch role {
+	case "user":
+		style = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#FFFFFF")).
+			Background(ColorUser).
+			Bold(true).
+			Padding(0, 1)
+	case "assistant":
+		style = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#FFFFFF")).
+			Background(ColorAssistant).
+			Bold(true).
+			Padding(0, 1)
+	case "tool":
+		style = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#FFFFFF")).
+			Background(ColorTool).
+			Bold(true).
+			Padding(0, 1)
+	case "system":
+		style = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#FFFFFF")).
+			Background(ColorMuted).
+			Bold(true).
+			Padding(0, 1)
+	default:
+		style = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#FFFFFF")).
+			Background(ColorMuted).
+			Bold(true).
+			Padding(0, 1)
+	}
+
+	return style.Render(fmt.Sprintf(" ┃ %s ┃ ", label))
+}
+
+// formatTime formats a timestamp as HH:MM.
+func formatTime(t time.Time) string {
+	return t.Format("15:04")
+}
+
+// hasCodeBlock checks if content contains triple-backtick code blocks.
+func hasCodeBlock(content string) bool {
+	return strings.Contains(content, "```")
+}
+
+// renderCodeBlock wraps code block content with subtle background.
+func renderCodeBlock(content string, width int) string {
+	codeStyle := lipgloss.NewStyle().
+		Background(ColorBgDark).
+		Padding(1, 2).
+		MarginTop(1).
+		MarginBottom(1)
+	wrapped := wrapText(content, width-6)
+	return codeStyle.Render(wrapped)
+}
+
 func renderUserMessage(msg Message, width int) string {
-	header := MessageUserStyle.Render("you:")
-	text := MessageTextStyle.Render(wrapText(msg.Content, width-8))
+	badge := renderRoleBadge("user")
+	timestamp := lipgloss.NewStyle().
+		Foreground(ColorMuted).
+		Render(formatTime(msg.Time))
+	header := badge + " " + timestamp
+
+	content := msg.Content
+	if hasCodeBlock(content) {
+		lines := strings.Split(content, "\n")
+		var result []string
+		inCode := false
+		var codeBuf strings.Builder
+
+		for _, line := range lines {
+			if strings.HasPrefix(strings.TrimSpace(line), "```") {
+				if inCode {
+					result = append(result, renderCodeBlock(codeBuf.String(), width))
+					codeBuf.Reset()
+				} else {
+					inCode = true
+				}
+			} else if inCode {
+				codeBuf.WriteString(line + "\n")
+			} else {
+				result = append(result, wrapText(line, width-4))
+			}
+		}
+		if inCode && codeBuf.Len() > 0 {
+			result = append(result, renderCodeBlock(codeBuf.String(), width))
+		}
+		content = strings.Join(result, "\n")
+	} else {
+		content = wrapText(content, width-4)
+	}
+
+	text := MessageTextStyle.Render(content)
 	return header + "\n" + text
 }
 
 func renderAssistantMessage(msg Message, width int) string {
-	header := MessageAssistantStyle.Render("assistant:")
+	badge := renderRoleBadge("assistant")
+	timestamp := lipgloss.NewStyle().
+		Foreground(ColorMuted).
+		Render(formatTime(msg.Time))
+	header := badge + " " + timestamp
+
 	if msg.Content == "" {
 		return header + MessageTextStyle.Render(" (thinking...)")
 	}
-	text := MessageTextStyle.Render(wrapText(msg.Content, width-14))
+
+	content := msg.Content
+	if hasCodeBlock(content) {
+		lines := strings.Split(content, "\n")
+		var result []string
+		inCode := false
+		var codeBuf strings.Builder
+
+		for _, line := range lines {
+			if strings.HasPrefix(strings.TrimSpace(line), "```") {
+				if inCode {
+					result = append(result, renderCodeBlock(codeBuf.String(), width))
+					codeBuf.Reset()
+				} else {
+					inCode = true
+				}
+			} else if inCode {
+				codeBuf.WriteString(line + "\n")
+			} else {
+				result = append(result, wrapText(line, width-4))
+			}
+		}
+		if inCode && codeBuf.Len() > 0 {
+			result = append(result, renderCodeBlock(codeBuf.String(), width))
+		}
+		content = strings.Join(result, "\n")
+	} else {
+		content = wrapText(content, width-4)
+	}
+
+	text := MessageTextStyle.Render(content)
 	return header + "\n" + text
 }
 
 func renderToolMessage(msg Message, width int) string {
-	prefix := MessageToolStyle.Render("  ⚙  ")
-	text := MessageToolStyle.Render(wrapText(msg.Content, width-6))
-	return prefix + text
+	badge := renderRoleBadge("tool")
+	timestamp := lipgloss.NewStyle().
+		Foreground(ColorMuted).
+		Render(formatTime(msg.Time))
+	header := badge + " " + timestamp
+	text := MessageToolStyle.Render(wrapText(msg.Content, width-4))
+	return header + "\n" + text
 }
 
 func renderSystemMessage(msg Message, width int) string {
-	return MessageTextStyle.Render(msg.Content)
+	badge := renderRoleBadge("system")
+	timestamp := lipgloss.NewStyle().
+		Foreground(ColorMuted).
+		Render(formatTime(msg.Time))
+	header := badge + " " + timestamp
+	text := MessageTextStyle.Render(wrapText(msg.Content, width-4))
+	return header + "\n" + text
 }
 
 // renderMessages renders the message log, showing the latest within height.
@@ -100,8 +259,15 @@ func renderMessages(messages []Message, height int, width int, scrollOffset int)
 	}
 
 	var rendered []string
-	for _, msg := range messages {
+	for i, msg := range messages {
 		rendered = append(rendered, renderMessage(msg, width))
+		// Add separator between messages (except after last)
+		if i < len(messages)-1 {
+			sep := lipgloss.NewStyle().
+				Foreground(ColorBorder).
+				Render(strings.Repeat("─", width-2))
+			rendered = append(rendered, sep)
+		}
 	}
 
 	// Join all messages
@@ -135,7 +301,7 @@ func renderInputBox(input string, cursorPos int, width int) string {
 	prompt := lipgloss.NewStyle().
 		Foreground(ColorPrimary).
 		Bold(true).
-		Render("> ")
+		Render("▶ ")
 
 	display := input
 	if cursorPos > len(display) {

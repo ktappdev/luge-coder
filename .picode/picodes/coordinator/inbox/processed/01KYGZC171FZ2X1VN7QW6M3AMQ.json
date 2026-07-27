@@ -1,0 +1,8 @@
+{
+  "id": "builder/01KYGZC171FZ2X1VN7QW6M3AMQ",
+  "from": "builder",
+  "to": "coordinator",
+  "body": "Test failure fixed. `TestEnsureConfigFolder` now checks for `config.toml` creation instead of `config.json`. Also updated `TestConfigLoadPriority` and helper `loadConfigFileAt` to use TOML format. All tests pass:\n\n```\nok  luge/src/config  0.362s\n```\n\nChanges in `src/config/config_test.go`:\n- Replaced `config.json` assertions with `config.toml`\n- Updated helper to decode TOML via `github.com/BurntSushi/toml`\n- Fixed field accessors (`cfg.Model.Name`, `cfg.Provider.BaseURL`)\n- Renamed shadowing variable `configTOML` → `configTOMLPath`",
+  "sentAt": "2026-07-27T05:04:42.722Z",
+  "re": "coordinator/01KYGZ6B7TMTJG3MM6EB0NXV0A"
+}

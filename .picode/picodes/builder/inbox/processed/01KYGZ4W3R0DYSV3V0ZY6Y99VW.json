@@ -1,0 +1,8 @@
+{
+  "id": "coordinator/01KYGZ4W3R0DYSV3V0ZY6Y99VW",
+  "from": "coordinator",
+  "to": "builder",
+  "body": "## Objective\nVerify TOML config migration builds clean, then report status.\n\n## Action Steps\n1. cd /Users/kentaylor/developer/myagent\n2. go vet ./... — must be clean\n3. go test ./... — must pass\n4. go build -o luge ./src — must succeed\n5. Report: vet/test/build status\n\n## Constraints\n- Don't fix anything — just verify and report",
+  "sentAt": "2026-07-27T05:00:48.121Z",
+  "expects": true
+}

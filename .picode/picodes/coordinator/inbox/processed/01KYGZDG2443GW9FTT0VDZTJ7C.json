@@ -1,0 +1,8 @@
+{
+  "id": "builder/01KYGZDG2443GW9FTT0VDZTJ7C",
+  "from": "builder",
+  "to": "coordinator",
+  "body": "Already fixed in previous turn. Verified clean:\n\n- `go vet ./...` — clean\n- `go test ./...` — all pass (agent, config, session)\n- `go build -o luge ./src` — clean\n- Binary installed to `~/go/bin/luge`\n\nChanges made to `src/config/config_test.go`:\n- `TestEnsureConfigFolder`: checks `config.toml` creation + TOML defaults instead of `config.json`\n- `TestConfigLoadPriority`: writes TOML config, uses `configTOML` struct\n- `loadConfigFileAt` helper: decodes TOML via `github.com/BurntSushi/toml`\n- Imports updated: removed `encoding/json`, added `github.com/BurntSushi/toml`",
+  "sentAt": "2026-07-27T05:05:30.693Z",
+  "re": "coordinator/01KYGZ6B7TMTJG3MM6EB0NXV0A"
+}

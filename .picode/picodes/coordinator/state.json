@@ -1,0 +1,52 @@
+{
+  "id": "coordinator",
+  "pid": 65909,
+  "cwd": "/Users/kentaylor/developer/myagent",
+  "parent": null,
+  "role": "coordinator",
+  "sessionFile": "/Users/kentaylor/.pi/agent/sessions/--Users-kentaylor-developer-myagent--/2026-07-27T02-01-01-800Z_019fa14d-da66-70e1-b694-3ba280781ca6.jsonl",
+  "state": "done",
+  "status": "running",
+  "holdReason": null,
+  "obligations": [
+    {
+      "id": "coordinator/01KYGZKA1DHDD5TJSKZHDQRJ6B",
+      "to": "builder",
+      "summary": "## Objective\nFinal v1 push: verify combined build, update docs for TOML config +",
+      "sentAt": "2026-07-27T05:08:41.134Z",
+      "deadline": "2026-07-27T05:23:41.133Z"
+    }
+  ],
+  "owed": [],
+  "barriers": [
+    {
+      "id": "barrier.coordinator.1785128921135.1h",
+      "pending": [
+        "coordinator/01KYGZKA1DHDD5TJSKZHDQRJ6B"
+      ],
+      "mode": "all",
+      "createdAt": "2026-07-27T05:08:41.135Z",
+      "deadline": "2026-07-27T05:23:41.133Z"
+    },
+    {
+      "id": "barrier.coordinator.1785128923196.1i",
+      "pending": [
+        "coordinator/01KYGZKA1DHDD5TJSKZHDQRJ6B"
+      ],
+      "mode": "all",
+      "createdAt": "2026-07-27T05:08:43.196Z",
+      "deadline": "2026-07-27T05:23:43.196Z"
+    }
+  ],
+  "startedAt": "2026-07-27T02:01:06.616Z",
+  "lastSeen": "2026-07-27T05:10:20.579Z",
+  "updatedAt": "2026-07-27T05:10:20.579Z",
+  "capabilities": [
+    "urgency",
+    "barriers",
+    "deliverAfter",
+    "expiresAt",
+    "journal",
+    "canary"
+  ]
+}

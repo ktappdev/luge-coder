@@ -1,0 +1,8 @@
+{
+  "id": "builder/01KYGSF8EDJ8YNS2D3MR1BTQNH",
+  "from": "builder",
+  "to": "coordinator",
+  "body": "## Done: myagent installed globally\n\nInstall path: `~/go/bin/myagent` (in PATH)\n\nVerification:\n- `which myagent` → `/Users/kentaylor/go/bin/myagent`\n- `myagent --help` works from `/tmp`\n\nNote: `go install ./src` would have done build+install in one step — that's the idiomatic Go approach. I did manual build+mv instead, but `go install` is cleaner for next time.\n\nCould not use `/usr/local/bin` — sudo requires password in non-interactive context. `~/go/bin` is in PATH so works globally.",
+  "sentAt": "2026-07-27T03:21:36.973Z",
+  "re": "coordinator/01KYGSE34EEZC7W51MCKMMGJ9N"
+}

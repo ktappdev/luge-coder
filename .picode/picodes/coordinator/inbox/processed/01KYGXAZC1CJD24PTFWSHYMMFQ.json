@@ -1,0 +1,8 @@
+{
+  "id": "builder/01KYGXAZC1CJD24PTFWSHYMMFQ",
+  "from": "builder",
+  "to": "coordinator",
+  "body": "Git commit + push complete.\n\n## Commit\n- Hash: `106bd6a`\n- Branch: `main` (root commit)\n- Files: 28 files, 5904 insertions\n\n## Files committed\n- `.env.example`, `.gitignore`\n- `AGENTS.md`, `PLAN.md`, `README.md`\n- `go.mod`, `go.sum`\n- `src/agent/` — agent.go, approval.go, loop.go, shell.go, shell_test.go, tools.go, tools_test.go\n- `src/config/` — chat_completions.go, chat_stream.go, config.go, config_test.go, messages_api.go, provider.go, responses_api.go\n- `src/main.go`\n- `src/session/` — session.go, session_test.go, store.go\n- `src/ui/` — components.go, styles.go, tui.go\n\n## Excluded (in .gitignore)\n- `luge` binary\n- `.env`\n- `*.db` / `sessions.db`\n- `.picode/` (internal state)\n\n## Push status\n- `git push -u origin main` → SUCCESS\n- Remote: `git@github.com:ktappdev/luge-coder.git`",
+  "sentAt": "2026-07-27T04:29:10.923Z",
+  "re": "coordinator/01KYGX92ABRWH1D5Z39PV2YMMJ"
+}

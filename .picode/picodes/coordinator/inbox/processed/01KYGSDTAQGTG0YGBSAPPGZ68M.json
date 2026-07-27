@@ -1,0 +1,8 @@
+{
+  "id": "builder/01KYGSDTAQGTG0YGBSAPPGZ68M",
+  "from": "builder",
+  "to": "coordinator",
+  "body": "## Done: Split chat_completions.go\n\nFiles created:\n- `src/config/chat_completions.go` — 313 lines (types + conversion + dispatch methods)\n- `src/config/chat_stream.go` — 145 lines (SSE stream reader + tool-call accumulator)\n\nBoth under 400-line limit. Build clean.",
+  "sentAt": "2026-07-27T03:20:49.752Z",
+  "re": "coordinator/01KYGSAYZWJBFD47J4SH8B7YGZ"
+}

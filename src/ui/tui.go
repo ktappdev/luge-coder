@@ -7,8 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/bubbles/spinner"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/darkostanimirovic/agentkit"
 
 	"luge/src/config"
@@ -37,6 +39,7 @@ type model struct {
 	config      *config.Config
 	messages    []Message
 	input       textinput.Model
+	spinner     spinner.Model
 	scrollOff   int
 	streaming   bool
 	streamBuf   strings.Builder
@@ -46,6 +49,7 @@ type model struct {
 	cwd         string
 	eventChan   chan agentkit.Event
 	cancelFunc  context.CancelFunc
+	showHelp    bool
 }
 
 // NewModel creates a new TUI model.
@@ -54,6 +58,10 @@ func NewModel(ag *agentkit.Agent, cfg *config.Config) *model {
 	ti.Placeholder = "Type your request..."
 	ti.Focus()
 	ti.CharLimit = 10240
+
+	sp := spinner.New()
+	sp.Spinner = spinner.Dot
+	sp.Style = lipgloss.NewStyle().Foreground(ColorPrimary)
 
 	cwd := cfg.WorkingDir
 	if cwd == "" {
@@ -64,6 +72,7 @@ func NewModel(ag *agentkit.Agent, cfg *config.Config) *model {
 		agent:     ag,
 		config:    cfg,
 		input:     ti,
+		spinner:   sp,
 		cwd:       cwd,
 		eventChan: make(chan agentkit.Event, 100),
 	}
@@ -71,7 +80,10 @@ func NewModel(ag *agentkit.Agent, cfg *config.Config) *model {
 
 // Init implements tea.Model.
 func (m *model) Init() tea.Cmd {
-	return textinput.Blink
+	return tea.Batch(
+		textinput.Blink,
+		m.spinner.Tick,
+	)
 }
 
 // Update implements tea.Model.
@@ -83,10 +95,20 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
+		if m.showHelp {
+			// Any key dismisses help overlay
+			m.showHelp = false
+			return m, nil
+		}
 		return m.handleKey(msg)
 
 	case eventMsg:
 		return m.handleEvent(msg.event)
+
+	case spinner.TickMsg:
+		var cmd tea.Cmd
+		m.spinner, cmd = m.spinner.Update(msg)
+		return m, cmd
 
 	case agentErrMsg:
 		m.err = msg.err
@@ -164,6 +186,13 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.handleSubmit()
 
 	default:
+		// Check for /help command or ? key
+		if msg.String() == "?" || msg.String() == "/" {
+			if msg.String() == "?" {
+				m.showHelp = true
+				return m, nil
+			}
+		}
 		// Forward other keys to text input
 		var cmd tea.Cmd
 		m.input, cmd = m.input.Update(msg)
@@ -212,18 +241,8 @@ func (m *model) handleSlashCommand(input string) (tea.Model, tea.Cmd) {
 		m.scrollOff = 0
 		return m, nil
 
-	case "/help":
-		helpText := `Available commands:
-  /clear          Clear message log
-  /quit, /q       Exit luge
-  /model <name>   Switch model (display only — restart to apply)
-  /help           Show this help
-
-Keybindings:
-  Enter       Submit input
-  Ctrl+C      Quit
-  PgUp/PgDn   Scroll messages`
-		m.addMessage("system", helpText)
+	case "/help", "/?":
+		m.showHelp = true
 		return m, nil
 
 	case "/model":
@@ -318,6 +337,51 @@ func (m *model) scrollDown() {
 	}
 }
 
+// renderHelpOverlay renders the help overlay.
+func renderHelpOverlay(width, height int) string {
+	keybindings := []string{
+		"  ⏎  Submit input",
+		"  Ctrl+C  Quit",
+		"  PgUp/PgDn  Scroll messages",
+		"  /clear  Clear message log",
+		"  /quit, /q  Exit luge",
+		"  /model <name>  Switch model",
+		"  /help  Show help",
+		"  ?  Toggle help",
+	}
+
+	content := strings.Join(keybindings, "\n")
+
+	box := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(ColorBorder).
+		Padding(1, 2).
+		Width(min(width-4, 50))
+
+	title := lipgloss.NewStyle().
+		Bold(true).
+		Foreground(ColorSecondary).
+		Render(" Keybindings ")
+
+	footer := HelpStyle.Render(" Press any key to dismiss ")
+
+	rendered := title + "\n\n" + content + "\n\n" + footer
+	boxed := box.Render(rendered)
+
+	// Center vertically
+	lines := strings.Split(boxed, "\n")
+	totalLines := len(lines)
+	startLine := max(0, (height-totalLines)/2-2)
+
+	var result []string
+	for i := 0; i < startLine; i++ {
+		result = append(result, "")
+	}
+	result = append(result, lines...)
+
+	return strings.Join(result, "\n")
+}
+
 // View implements tea.Model.
 func (m *model) View() string {
 	if m.quitting {
@@ -328,13 +392,26 @@ func (m *model) View() string {
 		return "Initializing..."
 	}
 
+	// Show help overlay if active
+	if m.showHelp {
+		return renderHelpOverlay(m.width, m.height)
+	}
+
 	var sections []string
 
 	// Header (1 line)
-	sections = append(sections, renderHeader(m.config.Model, m.width))
+	sections = append(sections, renderHeader(m.config.Model, m.config.APIStyle, m.width))
 
 	// Message area (fills available space)
-	msgHeight := m.height - 4 // header + input + status + borders
+	msgHeight := m.height - 5 // header + input + status + borders + spinner
+
+	// Add spinner if streaming and no text yet
+	if m.streaming && m.streamBuf.Len() == 0 {
+		spinnerView := m.spinner.View() + " thinking..."
+		sections = append(sections, spinnerView)
+		msgHeight--
+	}
+
 	msgView := renderMessages(m.messages, msgHeight, m.width-2, m.scrollOff)
 	sections = append(sections, msgView)
 
@@ -343,7 +420,7 @@ func (m *model) View() string {
 	sections = append(sections, inputView)
 
 	// Status bar (1 line)
-	statusView := renderStatusBar(m.cwd, 0, m.width)
+	statusView := renderStatusBar(m.cwd, 0, m.config.Model, m.config.APIStyle, m.width)
 	sections = append(sections, statusView)
 
 	return strings.Join(sections, "\n")

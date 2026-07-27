@@ -1,0 +1,8 @@
+{
+  "id": "coordinator/01KYGWDFR826KS4J342AK9T1GF",
+  "from": "coordinator",
+  "to": "builder",
+  "body": "## Objective\nVerify combined build after Batch 1 + Batch 2 merged. Then install updated binary globally.\n\n## Action Steps\n1. cd /Users/kentaylor/developer/myagent\n2. go vet ./... — must be clean\n3. go test ./... — must all pass\n4. go build -o luge ./src — must succeed\n5. Install: mv luge ~/go/bin/luge (overwrite old binary)\n6. Verify: luge --help works\n7. Verify: luge models --help works (new subcommand from Batch 1)\n8. Report: vet output, test results, build status, install confirmation\n\n## Constraints\n- If any test fails, report which ones and the error\n- If build fails, report the error\n- Don't fix anything — just verify and report",
+  "sentAt": "2026-07-27T04:13:04.649Z",
+  "expects": true
+}

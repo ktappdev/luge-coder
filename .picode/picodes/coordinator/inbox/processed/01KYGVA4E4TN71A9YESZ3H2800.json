@@ -1,0 +1,8 @@
+{
+  "id": "builder/01KYGVA4E4TN71A9YESZ3H2800",
+  "from": "builder",
+  "to": "coordinator",
+  "body": "Rename complete. All tasks done.\n\n## Files changed\n\n**Source code:**\n- `go.mod` — module `myagent` → `luge`\n- `src/main.go` — imports updated, cobra Use/Long text renamed to luge, added config folder creation call\n- `src/config/config.go` — full rewrite: added `ConfigFolder()`, `EnsureConfigFolder()`, `LoadSystemPrompt()`, config.json loading, priority: env > config.json > defaults\n- `src/agent/agent.go` — imports updated, system prompt now uses `cfg.SystemPrompt` if set (from ~/.luge-coder/system-prompt.md)\n- `src/agent/loop.go` — prompt text \"myagent\" → \"luge\"\n\n**Docs:**\n- `README.md` — full rename + new \"Config folder\" section documenting ~/.luge-coder/ structure and config priority\n- `AGENTS.md` — full rename + new \"Config Folder\" section with config.json format and system prompt docs\n\n## Build status\n\n```\ngo vet ./... → clean\ngo build -o ~/go/bin/luge ./src → OK\n```\n\n## Verification\n\n- `~/go/bin/myagent` removed\n- `~/go/bin/luge --help` shows \"luge\" branding\n- First run creates `~/.luge-coder/` with:\n  - `config.json` (default template with model, base_url, api_style, max_iterations, api_keys)\n  - `system-prompt.md` (default prompt, user-editable)\n  - `sessions/` (empty dir)\n- Config priority works: CLI flags > env vars > config.json > defaults\n- Custom system prompt loaded from `~/.luge-coder/system-prompt.md` when present",
+  "sentAt": "2026-07-27T03:53:46.182Z",
+  "re": "coordinator/01KYGV3KQDNAFFM8MT5BQESEF1"
+}

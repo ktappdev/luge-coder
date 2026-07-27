@@ -1,0 +1,8 @@
+{
+  "id": "builder/01KYGZBDRBPE72BAKTPBPSP57P",
+  "from": "builder",
+  "to": "coordinator",
+  "body": "TOML config migration complete. All checks pass:\n\n- `go vet ./...` — clean\n- `go test ./...` — all pass (luge/src/agent, luge/src/config, luge/src/session)\n- `go build -o luge ./src` — succeeds\n\nChanges made:\n1. Added `github.com/BurntSushi/toml` dependency\n2. Created `src/config/config_toml.go` with TOML config struct and loader\n3. Updated `src/config/config.go` to load config.toml as primary, config.json as fallback\n4. Updated `EnsureConfigFolder` to create `config.toml` with defaults\n5. Updated `src/config/config_test.go` to use TOML format\n\nBackward compat: config.json still loads if config.toml absent. .env still loaded via godotenv.",
+  "sentAt": "2026-07-27T05:04:22.801Z",
+  "re": "coordinator/01KYGXBX7ERBZ9Z6SC79NRPKZ8"
+}

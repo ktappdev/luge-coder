@@ -1,0 +1,8 @@
+{
+  "id": "builder/01KYGSHQNP5HTCRSB8VKP032DW",
+  "from": "builder",
+  "to": "coordinator",
+  "body": "AGENTS.md updated. 142 lines (under 200 limit).\n\nSections changed:\n1. Tech Stack — agent framework row now says \"OpenAI Responses API + Chat Completions API\"\n2. Build Commands — added `go install ./src` + note binary installs to ~/go/bin/myagent\n3. Provider Compatibility — replaced with two API styles (responses/chat), auto-detect logic, updated table with 4 providers\n4. Environment Variables — NEW section with 7 env vars + fallback chain\n5. Architecture Notes — added Project Structure file map (src/ tree)\n6. CLI Flags — NEW section with --model, --base-url, --api-style, --cwd\n\nAll existing content preserved (conventions, tool contract, streaming, timeout, grep fallback, constraints, working directory).",
+  "sentAt": "2026-07-27T03:22:58.105Z",
+  "re": "coordinator/01KYGSGWG8SGC2DHZMV6HVH7TX"
+}

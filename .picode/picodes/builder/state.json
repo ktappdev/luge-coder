@@ -1,0 +1,32 @@
+{
+  "id": "builder",
+  "pid": 57673,
+  "cwd": "/Users/kentaylor/developer/myagent",
+  "parent": "coordinator",
+  "role": "builder",
+  "sessionFile": "/Users/kentaylor/.pi/agent/sessions/--Users-kentaylor-developer-myagent--/2026-07-27T03-58-55-674Z_019fa1b9-cab9-7aa8-8597-bfa9463eb12c.jsonl",
+  "state": "working",
+  "status": "running",
+  "holdReason": null,
+  "obligations": [],
+  "owed": [
+    {
+      "id": "coordinator/01KYGZKA1DHDD5TJSKZHDQRJ6B",
+      "from": "coordinator",
+      "summary": "## Objective\nFinal v1 push: verify combined build, update docs for TOML config +",
+      "receivedAt": "2026-07-27T05:08:41.134Z"
+    }
+  ],
+  "barriers": [],
+  "startedAt": "2026-07-27T03:59:00.622Z",
+  "lastSeen": "2026-07-27T05:10:40.162Z",
+  "updatedAt": "2026-07-27T05:10:40.162Z",
+  "capabilities": [
+    "urgency",
+    "barriers",
+    "deliverAfter",
+    "expiresAt",
+    "journal",
+    "canary"
+  ]
+}

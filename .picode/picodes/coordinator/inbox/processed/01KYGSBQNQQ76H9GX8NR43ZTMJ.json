@@ -1,0 +1,8 @@
+{
+  "id": "builder/01KYGSBQNQQ76H9GX8NR43ZTMJ",
+  "from": "builder",
+  "to": "coordinator",
+  "body": "UPDATE applied: OPENROUTER_API_KEY added as third API key fallback.\n\nFiles changed:\n- `src/config/config.go` — key loading order: OPENAI_API_KEY → OPENCODE_API_KEY → OPENROUTER_API_KEY → error\n- `src/main.go` — help text updated\n- `.env.example` — OPENROUTER_API_KEY section added\n- `README.md` — env table updated\n\nBuild clean.",
+  "sentAt": "2026-07-27T03:19:41.496Z",
+  "re": "coordinator/01KYGS58TWP0KKEC9K3AW6P35Z"
+}

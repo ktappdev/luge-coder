@@ -6,10 +6,14 @@ A terminal-based AI coding assistant. Connects to OpenAI-compatible LLM provider
 
 - **Interactive REPL** — type requests and get AI-assisted coding help
 - **One-shot mode** — run a single prompt from scripts or CI
+- **TUI mode** — bubbletea-based terminal UI with message history, scrollback, and slash commands
 - **Tool calling** — file read/write/edit, shell command execution, grep, glob
-- **Multi-provider** — OpenAI, OpenRouter, Ollama, any OpenAI-compatible endpoint
+- **Multi-provider** — OpenAI, opencode-go, OpenRouter, Ollama, any OpenAI-compatible endpoint
+- **Three API styles** — `responses` (OpenAI), `chat` (Chat Completions), `messages` (Anthropic)
 - **Streaming output** — real-time thinking chunks and tool events
 - **Config folder** — `~/.luge-coder/` for persistent config and custom system prompts
+- **Session persistence** — SQLite database for conversation history
+- **Diff approval** — y/n/a/q prompts before applying file changes
 - **Single binary** — no external dependencies beyond the LLM API
 
 ## Install
@@ -52,7 +56,7 @@ Executes a single prompt and prints the response.
 luge tui
 ```
 
-Launches the bubbletea-based terminal UI with message history, scrollback, and slash commands.
+Launches the bubbletea-based terminal UI with message history, scrollback, role badges, spinner, help overlay, and slash commands.
 
 ### Models command
 
@@ -70,7 +74,7 @@ Lists all available models from the configured provider.
 | `--base-url` | API base URL | `OPENAI_BASE_URL` |
 | `--api-style` | API style: `responses`\|`chat`\|`messages` | `OPENAI_API_STYLE` |
 | `--cwd` | Working directory | (defaults to current dir) |
-| `--system-prompt` | System prompt (file path or literal) | — |
+| `--system-prompt` | System prompt (file path or literal string) | — |
 | `--auto-edit` | Skip approval prompts for file changes | `LUGE_AUTO_EDIT=1` |
 | `--require-approval` | Require approval for file changes | — |
 
@@ -88,11 +92,35 @@ On first run, luge creates `~/.luge-coder/` with the following files:
 
 | File | Purpose |
 |------|---------|
-| `config.json` | Persistent configuration (model, base URL, API keys) |
+| `config.toml` | Persistent configuration (TOML format) |
 | `system-prompt.md` | Custom system prompt (edit to customize agent behavior) |
 | `sessions/sessions.db` | SQLite database for session persistence |
 
-Edit `config.json` to set defaults that persist across runs. Edit `system-prompt.md` to customize the agent's behavior and personality.
+Edit `config.toml` to set defaults that persist across runs. Edit `system-prompt.md` to customize the agent's behavior and personality.
+
+### config.toml format
+
+```toml
+[model]
+name = "gpt-4o-mini"
+api_style = "responses"
+max_iterations = 10
+
+[provider]
+base_url = "https://api.openai.com/v1"
+
+[api_keys]
+openai = ""
+opencode = ""
+openrouter = ""
+
+[behavior]
+auto_edit = false
+
+[session]
+persist = true
+db_path = "sessions/sessions.db"
+```
 
 ### Configuration priority
 
@@ -100,16 +128,12 @@ Settings are resolved in this order (highest priority first):
 
 1. **CLI flags** (`--model`, `--base-url`, `--api-style`, `--cwd`)
 2. **Environment variables** (see below)
-3. **`~/.luge-coder/config.json`**
+3. **`~/.luge-coder/config.toml`**
 4. **Built-in defaults**
 
+> **Backward compatibility:** `.env` files are still loaded (via `godotenv`). `config.json` is still read as a fallback if `config.toml` is absent.
+
 ### Environment variables
-
-Copy `.env.example` to `.env` and fill in your values:
-
-```bash
-cp .env.example .env
-```
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
@@ -123,10 +147,11 @@ cp .env.example .env
 | `LUGE_SESSION_ID` | No | — | Resume a specific session by ID |
 | `LUGE_LIST_SESSIONS` | No | — | List past sessions (`1` to enable) |
 | `LUGE_NO_SAVE` | No | — | Disable session persistence (`1` to disable) |
+| `LUGE_AUTO_EDIT` | No | — | Auto-approve file edits (`1` to enable) |
 
 *One of `OPENAI_API_KEY`, `OPENCODE_API_KEY`, or `OPENROUTER_API_KEY` is required.
 
-API keys can also be stored in `~/.luge-coder/config.json` under `api_keys`, but environment variables are preferred for security.
+API keys can also be stored in `~/.luge-coder/config.toml` under `[api_keys]`, but environment variables are preferred for security.
 
 ### Approval Mode
 

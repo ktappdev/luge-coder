@@ -1,10 +1,11 @@
 package config
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/BurntSushi/toml"
 )
 
 func TestConfigLoadPriority(t *testing.T) {
@@ -13,19 +14,20 @@ func TestConfigLoadPriority(t *testing.T) {
 	configDir := filepath.Join(tmpDir, ".luge-coder")
 	os.MkdirAll(configDir, 0755)
 
-	// Create config.json with values
-	configJSON := `{
-		"model": "file-model",
-		"base_url": "https://file.example.com/v1",
-		"api_style": "chat",
-		"max_iterations": 20,
-		"api_keys": {
-			"openai": "file-openai-key",
-			"opencode": "file-opencode-key",
-			"openrouter": "file-openrouter-key"
-		}
-	}`
-	os.WriteFile(filepath.Join(configDir, "config.json"), []byte(configJSON), 0644)
+	// Create config.toml with values
+	configTOML := `[model]
+name = "file-model"
+api_style = "chat"
+max_iterations = 20
+
+[provider]
+base_url = "https://file.example.com/v1"
+
+[api_keys]
+openai = "file-openai-key"
+opencode = "file-opencode-key"
+openrouter = "file-openrouter-key"`
+	os.WriteFile(filepath.Join(configDir, "config.toml"), []byte(configTOML), 0644)
 
 	// Test 1: No env vars - should use config.json values
 	t.Run("config.json fallback", func(t *testing.T) {
@@ -38,7 +40,7 @@ func TestConfigLoadPriority(t *testing.T) {
 		os.Unsetenv("OPENCODE_API_KEY")
 		os.Unsetenv("OPENROUTER_API_KEY")
 
-		// Load config.json manually
+		// Load config.toml manually
 		fileCfg, err := loadConfigFileAt(configDir)
 		if err != nil {
 			t.Fatalf("failed to load config: %v", err)
@@ -47,11 +49,11 @@ func TestConfigLoadPriority(t *testing.T) {
 		if fileCfg == nil {
 			t.Fatal("expected config to be loaded")
 		}
-		if fileCfg.Model != "file-model" {
-			t.Errorf("expected model=file-model, got %s", fileCfg.Model)
+		if fileCfg.Model.Name != "file-model" {
+			t.Errorf("expected model=file-model, got %s", fileCfg.Model.Name)
 		}
-		if fileCfg.BaseURL != "https://file.example.com/v1" {
-			t.Errorf("expected base_url=https://file.example.com/v1, got %s", fileCfg.BaseURL)
+		if fileCfg.Provider.BaseURL != "https://file.example.com/v1" {
+			t.Errorf("expected base_url=https://file.example.com/v1, got %s", fileCfg.Provider.BaseURL)
 		}
 	})
 
@@ -88,8 +90,8 @@ func TestConfigLoadPriority(t *testing.T) {
 		if fileCfg == nil {
 			t.Fatal("expected config file to be loaded")
 		}
-		if fileCfg.APIKeys["openai"] != "file-openai-key" {
-			t.Errorf("expected file-openai-key, got %s", fileCfg.APIKeys["openai"])
+		if fileCfg.APIKeys.OpenAI != "file-openai-key" {
+			t.Errorf("expected file-openai-key, got %s", fileCfg.APIKeys.OpenAI)
 		}
 	})
 }
@@ -216,22 +218,22 @@ func TestEnsureConfigFolder(t *testing.T) {
 		t.Error("sessions directory not created")
 	}
 
-	// Check config.json was created
-	configJSON := filepath.Join(configDir, "config.json")
-	if _, err := os.Stat(configJSON); os.IsNotExist(err) {
-		t.Error("config.json not created")
+	// Check config.toml was created
+	configTOMLPath := filepath.Join(configDir, "config.toml")
+	if _, err := os.Stat(configTOMLPath); os.IsNotExist(err) {
+		t.Error("config.toml not created")
 	} else {
-		// Verify it's valid JSON
-		data, err := os.ReadFile(configJSON)
+		// Verify it's valid TOML with correct defaults
+		data, err := os.ReadFile(configTOMLPath)
 		if err != nil {
-			t.Fatalf("failed to read config.json: %v", err)
+			t.Fatalf("failed to read config.toml: %v", err)
 		}
-		var cfg configFile
-		if err := json.Unmarshal(data, &cfg); err != nil {
-			t.Fatalf("config.json is not valid JSON: %v", err)
+		var cfg configTOML
+		if _, err := toml.Decode(string(data), &cfg); err != nil {
+			t.Fatalf("config.toml is not valid TOML: %v", err)
 		}
-		if cfg.Model != "gpt-4o-mini" {
-			t.Errorf("expected default model gpt-4o-mini, got %s", cfg.Model)
+		if cfg.Model.Name != "gpt-4o-mini" {
+			t.Errorf("expected default model gpt-4o-mini, got %s", cfg.Model.Name)
 		}
 	}
 
@@ -296,8 +298,8 @@ func TestLoadSystemPrompt(t *testing.T) {
 }
 
 // Helper to load config from a specific directory
-func loadConfigFileAt(dir string) (*configFile, error) {
-	path := filepath.Join(dir, "config.json")
+func loadConfigFileAt(dir string) (*configTOML, error) {
+	path := filepath.Join(dir, "config.toml")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -305,8 +307,8 @@ func loadConfigFileAt(dir string) (*configFile, error) {
 		}
 		return nil, err
 	}
-	var cfg configFile
-	if err := json.Unmarshal(data, &cfg); err != nil {
+	var cfg configTOML
+	if _, err := toml.Decode(string(data), &cfg); err != nil {
 		return nil, err
 	}
 	return &cfg, nil

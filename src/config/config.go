@@ -2,7 +2,6 @@
 package config
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,7 +22,7 @@ type Config struct {
 	AutoEdit      bool   // skip approval prompts for file changes
 }
 
-// configFile represents the ~/.luge-coder/config.json structure.
+// configFile represents the legacy ~/.luge-coder/config.json structure.
 type configFile struct {
 	Model         string            `json:"model"`
 	BaseURL       string            `json:"base_url"`
@@ -54,23 +53,11 @@ func EnsureConfigFolder() error {
 		return fmt.Errorf("config folder: %w", err)
 	}
 
-	// Create config.json if missing
-	configPath := filepath.Join(dir, "config.json")
+	// Create config.toml if missing
+	configPath := filepath.Join(dir, "config.toml")
 	if _, statErr := os.Stat(configPath); os.IsNotExist(statErr) {
-		defaultCfg := configFile{
-			Model:         "gpt-4o-mini",
-			BaseURL:       "https://api.openai.com/v1",
-			APIStyle:      "responses",
-			MaxIterations: 10,
-			APIKeys: map[string]string{
-				"openai":   "",
-				"opencode": "",
-				"openrouter": "",
-			},
-		}
-		data, _ := json.MarshalIndent(defaultCfg, "", "  ")
-		if err := os.WriteFile(configPath, data, 0644); err != nil {
-			return fmt.Errorf("config folder: write config.json: %w", err)
+		if err := os.WriteFile(configPath, []byte(defaultConfigTOML()), 0644); err != nil {
+			return fmt.Errorf("config folder: write config.toml: %w", err)
 		}
 	}
 
@@ -92,27 +79,6 @@ func EnsureConfigFolder() error {
 	return nil
 }
 
-// loadConfigFile reads ~/.luge-coder/config.json. Returns nil if not found.
-func loadConfigFile() (*configFile, error) {
-	dir, err := ConfigFolder()
-	if err != nil {
-		return nil, err
-	}
-	path := filepath.Join(dir, "config.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("config.json: %w", err)
-	}
-	var cfg configFile
-	if err := json.Unmarshal(data, &cfg); err != nil {
-		return nil, fmt.Errorf("config.json: %w", err)
-	}
-	return &cfg, nil
-}
-
 // LoadSystemPrompt reads ~/.luge-coder/system-prompt.md if it exists.
 // Returns empty string if the file is missing.
 func LoadSystemPrompt() (string, error) {
@@ -131,15 +97,21 @@ func LoadSystemPrompt() (string, error) {
 	return strings.TrimSpace(string(data)), nil
 }
 
-// Load reads configuration with priority: env vars > config.json > defaults.
+// Load reads configuration with priority: env vars > config.toml > .env > defaults.
 // CLI flags are applied by the caller (main.loadConfig).
 // EnsureConfigFolder should be called before Load.
 func Load() (*Config, error) {
 	// Load .env file if it exists (ignore error if missing)
 	_ = godotenv.Load()
 
-	// Load config.json (used as fallback for unset env vars)
-	fileCfg, _ := loadConfigFile()
+	// Load config.toml (preferred file format)
+	tomlCfg, _ := loadConfigTOML()
+
+	// Fallback to config.json for backward compatibility
+	var jsonCfg *configFile
+	if tomlCfg == nil {
+		jsonCfg, _ = loadConfigJSON()
+	}
 
 	// Helper: env var, then config file, then default
 	getVal := func(envVar, fileVal, defaultVal string) string {
@@ -153,30 +125,39 @@ func Load() (*Config, error) {
 	}
 
 	var fileModel, fileBaseURL, fileAPIStyle string
-	if fileCfg != nil {
-		fileModel = fileCfg.Model
-		fileBaseURL = fileCfg.BaseURL
-		fileAPIStyle = fileCfg.APIStyle
+	var fileAutoEdit bool
+	if tomlCfg != nil {
+		fileModel = tomlCfg.Model.Name
+		fileBaseURL = tomlCfg.Provider.BaseURL
+		fileAPIStyle = tomlCfg.Model.APIStyle
+		fileAutoEdit = tomlCfg.Behavior.AutoEdit
+	} else if jsonCfg != nil {
+		fileModel = jsonCfg.Model
+		fileBaseURL = jsonCfg.BaseURL
+		fileAPIStyle = jsonCfg.APIStyle
 	}
 
 	cfg := &Config{
 		Model:    getVal("OPENAI_MODEL", fileModel, "gpt-4o-mini"),
 		BaseURL:  getVal("OPENAI_BASE_URL", fileBaseURL, "https://api.openai.com/v1"),
 		APIStyle: getVal("OPENAI_API_STYLE", fileAPIStyle, "responses"),
+		AutoEdit: fileAutoEdit,
 	}
 
-	// MaxIterations: env > config.json > 10
+	// MaxIterations: env > config file > 10
 	if maxIter := os.Getenv("OPENAI_MAX_ITERATIONS"); maxIter != "" {
 		if _, err := fmt.Sscanf(maxIter, "%d", &cfg.MaxIterations); err != nil {
 			cfg.MaxIterations = 10
 		}
-	} else if fileCfg != nil && fileCfg.MaxIterations > 0 {
-		cfg.MaxIterations = fileCfg.MaxIterations
+	} else if tomlCfg != nil && tomlCfg.Model.MaxIterations > 0 {
+		cfg.MaxIterations = tomlCfg.Model.MaxIterations
+	} else if jsonCfg != nil && jsonCfg.MaxIterations > 0 {
+		cfg.MaxIterations = jsonCfg.MaxIterations
 	} else {
 		cfg.MaxIterations = 10
 	}
 
-	// API key fallback chain: env vars first, then config.json api_keys
+	// API key fallback chain: env vars first, then config file api_keys
 	cfg.APIKey = os.Getenv("OPENAI_API_KEY")
 	if cfg.APIKey == "" {
 		cfg.APIKey = os.Getenv("OPENCODE_API_KEY")
@@ -184,21 +165,14 @@ func Load() (*Config, error) {
 	if cfg.APIKey == "" {
 		cfg.APIKey = os.Getenv("OPENROUTER_API_KEY")
 	}
-	// Config.json api_keys as final fallback
-	if cfg.APIKey == "" && fileCfg != nil && fileCfg.APIKeys != nil {
-		if v := fileCfg.APIKeys["openai"]; v != "" {
-			cfg.APIKey = v
+	// Config file api_keys as final fallback
+	if cfg.APIKey == "" {
+		if tomlCfg != nil {
+			cfg.APIKey = firstNonEmpty(tomlCfg.APIKeys.OpenAI, tomlCfg.APIKeys.Opencode, tomlCfg.APIKeys.OpenRouter)
 		}
 	}
-	if cfg.APIKey == "" && fileCfg != nil && fileCfg.APIKeys != nil {
-		if v := fileCfg.APIKeys["opencode"]; v != "" {
-			cfg.APIKey = v
-		}
-	}
-	if cfg.APIKey == "" && fileCfg != nil && fileCfg.APIKeys != nil {
-		if v := fileCfg.APIKeys["openrouter"]; v != "" {
-			cfg.APIKey = v
-		}
+	if cfg.APIKey == "" && jsonCfg != nil && jsonCfg.APIKeys != nil {
+		cfg.APIKey = firstNonEmpty(jsonCfg.APIKeys["openai"], jsonCfg.APIKeys["opencode"], jsonCfg.APIKeys["openrouter"])
 	}
 
 	// Auto-detect API style: opencode.ai uses chat completions
@@ -212,6 +186,16 @@ func Load() (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// firstNonEmpty returns the first non-empty string from the given strings.
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // Validate checks required fields.
